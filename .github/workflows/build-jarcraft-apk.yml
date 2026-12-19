@@ -1,3 +1,4 @@
+
 name: Build Jarcraft Android APK
 
 on:
@@ -33,12 +34,15 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
-            ndk;27.2.12479018
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018"
 
       - name: Configure Android NDK
         run: |
@@ -60,7 +64,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cp rust-shim/target/aarch64-linux-android/release/jarcraft-java \
-             android/app/src/main/jniLibs/arm64-v8a/libjarcraft_java.so
+            android/app/src/main/jniLibs/arm64-v8a/libjarcraft_java.so
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
