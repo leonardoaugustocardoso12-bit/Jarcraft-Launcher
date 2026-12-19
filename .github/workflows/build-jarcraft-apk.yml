@@ -7,11 +7,10 @@ on:
     branches:
       - main
     paths:
-      - 'android/**'
-      - 'rust-shim/**'
-      - '*.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
+      - '**/android/**'
+      - '**/rust-shim/**'
+      - '**/*.gradle.kts'
+      - '**/gradle.properties'
       - '.github/workflows/**'
 
 permissions:
@@ -26,6 +25,22 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Locate Jarcraft project
+        run: |
+          SETTINGS_FILE=$(find . -name settings.gradle.kts \
+            -not -path '*/.gradle/*' -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle.kts not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+          echo "Project found at: $PROJECT_DIR"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -61,15 +76,16 @@ jobs:
 
       - name: Compile Rust executor
         continue-on-error: true
-        working-directory: rust-shim
+        working-directory: ${{ env.PROJECT_DIR }}/rust-shim
         run: cargo ndk -t arm64-v8a build --release
 
       - name: Package Rust executor
         continue-on-error: true
         run: |
-          mkdir -p android/app/src/main/jniLibs/arm64-v8a
-          cp rust-shim/target/aarch64-linux-android/release/jarcraft-java \
-            android/app/src/main/jniLibs/arm64-v8a/libjarcraft_java.so
+          mkdir -p "$PROJECT_DIR/android/app/src/main/jniLibs/arm64-v8a"
+
+          cp "$PROJECT_DIR/rust-shim/target/aarch64-linux-android/release/jarcraft-java" \
+            "$PROJECT_DIR/android/app/src/main/jniLibs/arm64-v8a/libjarcraft_java.so"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -77,12 +93,14 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: |
+          gradle --no-daemon --stacktrace \
+            -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: jarcraft-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
